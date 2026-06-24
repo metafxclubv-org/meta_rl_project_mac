@@ -19,16 +19,17 @@ import numpy as np
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-DEFAULT_IN = (
-    r"C:\Users\omesb\AppData\Roaming\MetaQuotes\Terminal\Common\Files"
-    r"\rl_gbpusd_dataset.csv"
-)
+DEFAULT_COMMON_FILES = Path(os.environ.get(
+    "MT5_COMMON_FILES",
+    Path(__file__).parent / "mt5_common_files",
+)).expanduser()
+DEFAULT_IN = DEFAULT_COMMON_FILES / "rl_gbpusd_dataset.csv"
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--in", dest="inp", default=DEFAULT_IN,
-                    help="collector CSV (Common\\Files\\rl_gbpusd_dataset.csv)")
+    ap.add_argument("--in", dest="inp", default=str(DEFAULT_IN),
+                    help="collector CSV (defaults to mt5_common_files/rl_gbpusd_dataset.csv or $MT5_COMMON_FILES)")
     ap.add_argument("--out", default="training_data_gbpusd_rl.csv")
     ap.add_argument("--future", type=int, default=5, help="bars ahead for future_return")
     ap.add_argument("--mode", default="quantile", choices=["quantile", "fixed"])

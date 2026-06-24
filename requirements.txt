@@ -1,5 +1,12 @@
-pycaret>=3.3.0
+# macOS-focused RL dashboard dependencies
+#
+# PyCaret and MetaTrader5 Python API are intentionally excluded from the
+# default Mac install. This repo supports dashboard, CSV-based training,
+# backtesting, walk-forward, docs, and ONNX export on macOS. Full native MT5
+# data collection/live trading is still a Windows/MT5 workflow.
+
 pandas>=2.0.0
+numpy>=1.24.0
 openpyxl>=3.1.0
 
 # RL training stack
@@ -11,9 +18,9 @@ plotly>=5.0.0
 
 # GUI
 customtkinter>=5.2.0
-Pillow>=9.0.0          # for logo/icon image loading (CTkImage)
+Pillow>=9.0.0
 
-# ONNX export (for MT5 deployment)
+# ONNX export
 onnx>=1.20.0
 onnxscript>=0.7.0
 onnxruntime>=1.20.0

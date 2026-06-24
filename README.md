@@ -1,25 +1,41 @@
-# Meta RL Trading Project
+# Meta RL Trading Project for macOS
 
-End-to-end Reinforcement Learning trading studio for MT5 data collection, PPO training, backtesting, walk-forward validation, and MT5 export.
+macOS-focused version of Metafxclub RL Studio.
 
-The active application is `rl_app.py` through the Windows launcher `run_rl_app.bat`.
+This fork is designed for:
 
-## Quick Install
+- opening the CustomTkinter dashboard on macOS
+- importing or selecting existing CSV datasets
+- PPO training from CSV
+- backtesting
+- walk-forward validation
+- regime analysis
+- reading the dashboard guide docs
+- preparing ONNX/MT5 export packages
 
-For a new machine or another Codex workspace:
+Full native MT5 data collection, MT5 Strategy Tester execution, and live trading are still best handled on Windows. On Mac, export the CSV from MT5 elsewhere first, then bring the CSV into this project.
 
-```powershell
-git clone https://github.com/omesbooks/meta_rl_project.git
-cd meta_rl_project
-.\run_rl_app.bat
+## Quick Install On Mac
+
+```bash
+git clone https://github.com/omesbooks/meta_rl_project_mac.git
+cd meta_rl_project_mac
+chmod +x run_rl_app.sh
+./run_rl_app.sh
 ```
 
-`run_rl_app.bat` is the recommended path on Windows. It creates/uses `.venv`, installs `requirements.txt`, and launches the dashboard.
+`run_rl_app.sh` will:
 
-If the virtual environment already exists, you can also run:
+- create `.venv`
+- install `requirements.txt`
+- create local `mt5_common_files/`
+- launch `rl_app.py`
 
-```powershell
-.\.venv\Scripts\python.exe rl_app.py
+If the environment already exists:
+
+```bash
+source .venv/bin/activate
+python rl_app.py
 ```
 
 ## Using With Codex
@@ -27,120 +43,100 @@ If the virtual environment already exists, you can also run:
 After cloning the repo, open the project folder in Codex and ask:
 
 ```text
-อ่าน AGENTS.md แล้วเช็ค setup จากนั้นรัน .\run_rl_app.bat ให้หน่อย
+อ่าน AGENTS.md แล้วเช็ค setup จากนั้นรัน ./run_rl_app.sh ให้หน่อย
 ```
 
-Codex should use the project instructions in `AGENTS.md`, keep the working directory at the repo root, and use `.venv\Scripts\python.exe` for Python commands.
+Codex should use `.venv/bin/python` for Python commands.
 
-## What Users Need Locally
+## Data Workflow On Mac
 
-This repo does not include large generated runtime files such as datasets, trained models, logs, ONNX exports, or user-specific params.
+Because native MT5 integration is limited on macOS:
 
-Each user should generate or provide their own:
-
-- MT5 CSV dataset from DataCollector_RL
-- optional matching `.params.json` sidecar for feature parity
-- trained model `.zip`
-- ONNX/EA export artifacts
-- API keys in local `api_keys.json` if using Gemini event labeling
-
-These generated files are intentionally ignored by git.
-
-## Main Dashboard Flow
-
-1. Run DataCollector_RL in MT5 to create a CSV in `Common\Files`.
-2. Open the dashboard and go to `Data Tools`.
-3. Use `Import from DataCollector_RL` to copy CSV + params into the project.
-4. Use date split and feature analysis if needed.
-5. Train PPO on the `Train` page or run the `Pipeline`.
-6. Backtest the trained model.
-7. Use Walk-Forward and Regime Check for robustness.
-8. Export passing models to ONNX/MT5 EA.
-
-The detailed user guide is in:
+1. Export CSV from MT5/DataCollector_RL on a Windows machine or VM.
+2. Copy the CSV to this Mac project.
+3. Either place it in the project root or in:
 
 ```text
-docs\metafxclub studio guide
+mt5_common_files/
 ```
 
-Start with:
+4. Open the dashboard with `./run_rl_app.sh`.
+5. Use `Data Tools` to import/select the CSV.
+6. Train, backtest, and validate from the CSV.
 
-- `00_reading_order.md`
-- `03_dashboard_user_flow_guide.html`
-- `15_data_prep_import_detail.html`
+You can also point the dashboard to another collector folder:
 
-Reference/background explainers are separated in:
+```bash
+export MT5_COMMON_FILES="/path/to/your/common/files"
+./run_rl_app.sh
+```
+
+## What Is Not Included
+
+The repo intentionally does not include:
+
+- datasets (`*.csv`)
+- trained models (`*.zip`)
+- normalization files (`*_norm.csv`)
+- `.params.json` sidecars
+- API keys
+- backtest/log/chart artifacts
+
+Each user should generate these locally.
+
+## Current Guide Docs
+
+Start here:
 
 ```text
-docs\explainers
+docs/metafxclub studio guide/00_reading_order.md
+docs/metafxclub studio guide/03_dashboard_user_flow_guide.html
+docs/metafxclub studio guide/15_data_prep_import_detail.html
 ```
 
-## Core Files
+Background/reference explainers:
 
-| Path | Purpose |
-| --- | --- |
-| `rl_app.py` | Main CustomTkinter dashboard |
-| `run_rl_app.bat` | Windows launcher and setup path |
-| `trading_env.py` | Gymnasium trading environment and reward behavior |
-| `rl_train.py` | PPO training CLI |
-| `backtest_live.py` | Production-style backtest |
-| `backtest_chart.py` | Backtest chart/report generation |
-| `rl_walkforward.py` | Walk-forward validation |
-| `rl_finetune.py` | Fine-tuning workflow |
-| `export_to_onnx.py` | PPO model to ONNX + MT5 EA/config |
-| `regime_compare.py` | Regime detection / structural break tooling |
-| `gemini_labeler.py` | Optional Gemini-based event labeling |
-| `mt5_files/` | MT5 indicators, collector, EA template, include files |
-| `tools/` | Supporting CLI tools grouped by purpose |
-| `legacy/` | Older PyCaret/MQL files kept for reference |
-| `docs/metafxclub studio guide/` | Current flow guide plan and deep-dive docs |
+```text
+docs/explainers/
+```
 
-## Common Commands
+## Core Commands
 
-Train from CLI:
+Train:
 
-```powershell
-.\.venv\Scripts\python.exe rl_train.py <csv> --steps 200000 --window 10 --name rl_v1
+```bash
+.venv/bin/python rl_train.py your_data.csv --steps 200000 --window 10 --name rl_v1
 ```
 
 Backtest:
 
-```powershell
-.\.venv\Scripts\python.exe backtest_live.py rl_v1 <csv> --conf 0.85 --window 10 --mode pure_agent
+```bash
+.venv/bin/python backtest_live.py rl_v1 your_data.csv --conf 0.85 --window 10 --mode pure_agent
 ```
 
 Walk-forward:
 
-```powershell
-.\.venv\Scripts\python.exe rl_walkforward.py <csv> --windows 5 --steps 50000
+```bash
+.venv/bin/python rl_walkforward.py your_data.csv --windows 5 --steps 50000
 ```
 
-Export to MT5:
+Export ONNX package:
 
-```powershell
-.\.venv\Scripts\python.exe export_to_onnx.py rl_v1 --name rl_v1_deploy
+```bash
+.venv/bin/python export_to_onnx.py rl_v1 --name rl_v1_deploy
 ```
 
-## Data Notes
+Copy the generated MT5 files to a Windows MT5 terminal for compile/tester use.
 
-For the RL workflow, the CSV should contain market state columns such as:
+## Mac Notes
 
-- `timestamp`, `symbol`
-- `open`, `high`, `low`, `close`, `volume`
-- numeric indicators/features from the MT5 collector
+- Python 3.10+ is recommended.
+- If `tkinter` is missing, install a Python build that includes Tk, such as the official Python.org macOS installer.
+- `MetaTrader5` Python API is not installed by default in this Mac fork.
+- `legacy/` keeps old PyCaret/MQL files for reference, but the active RL workflow is `rl_app.py`, `rl_train.py`, `backtest_live.py`, `rl_walkforward.py`, and `export_to_onnx.py`.
 
-RL does not require `future_return` or `UP/DOWN/FLAT` target labels. Those are supervised/PyCaret concepts and are kept only for legacy workflows.
+## Safety
 
-## Safety Notes
+This is research software. Training success does not mean the model is tradable.
 
-This is research software. A model that trains successfully is not automatically tradable.
-
-Always validate with:
-
-- out-of-sample backtest
-- walk-forward validation
-- drawdown review
-- confidence threshold review
-- MT5 Strategy Tester before any live deployment
-
-Trading involves substantial risk of loss. Do not deploy without extensive validation.
+Always validate with out-of-sample backtest, walk-forward testing, drawdown review, and MT5 Strategy Tester before any deployment.

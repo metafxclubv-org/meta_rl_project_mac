@@ -1,7 +1,7 @@
 # AGENTS.md — Meta RL Trading Project
 
 > Guide for AI agents (Claude Code, Codex, Cursor) working on this codebase.
-> Last updated: 2026-05-31
+> Last updated: 2026-06-24
 > For a full dependency map see `graphify-out/GRAPH_REPORT.md` (1,257 nodes, 1,761 edges, 75 communities).
 
 ---
@@ -9,7 +9,14 @@
 ## 1. What This Is
 
 End-to-end **Reinforcement Learning (PPO)** trading system for forex/gold (EUR/USD, XAUUSD).
-Pipeline: MT5 historical data → train RL agent → backtest → deploy to MetaTrader 5.
+This macOS fork focuses on dashboard use, CSV-based training, backtesting,
+walk-forward validation, documentation, and ONNX export preparation.
+
+Pipeline: MT5 historical data CSV → train RL agent → backtest → validate → optional MT5 export package.
+
+> **macOS scope note:** Native MT5 collection/live trading is still best handled on
+> Windows. On Mac, put exported CSV files in the project root or in `mt5_common_files/`
+> before importing/training.
 
 The active system is **`rl_app.py`** (class `RLTradingStudio`) — a CustomTkinter GUI
 that orchestrates the whole workflow through subprocess calls to CLI scripts.
@@ -18,10 +25,10 @@ that orchestrates the whole workflow through subprocess calls to CLI scripts.
 > It is NOT part of the RL workflow. Ignore it unless explicitly asked.
 
 ### Two deployment paths (both valid)
-1. **ONNX → MT5 EA** — `export_to_onnx.py` converts the PPO `.zip` to `.onnx`, embeds it
-   in a generated `.mq5` Expert Advisor (via `#resource`), runs inside MT5 / Strategy Tester.
-2. **Python live bot** — `live_trader.py` runs a loop using the MetaTrader5 Python API
-   directly, logging trades to SQLite. No MQL5 compile needed.
+1. **ONNX → MT5 EA package** — `export_to_onnx.py` converts the PPO `.zip` to `.onnx`
+   and generates MT5 files. Copy/run those files in a Windows MT5 terminal.
+2. **Python live bot** — Windows-only reference path. `live_trader.py` depends on the
+   MetaTrader5 Python API and is not part of the default Mac install.
 
 ---
 
@@ -29,11 +36,11 @@ that orchestrates the whole workflow through subprocess calls to CLI scripts.
 
 | Item | Value |
 |------|-------|
-| Python interpreter | `.venv/Scripts/python.exe` (Windows) — **ALWAYS use this**, not bare `python` |
-| Launch GUI | `run_rl_app.bat` (auto-creates venv + installs requirements) |
-| Requirements | `requirements.txt` (stable-baselines3, gymnasium, torch, customtkinter, onnx, MetaTrader5) |
+| Python interpreter | `.venv/bin/python` (macOS) — **ALWAYS use this**, not bare `python` |
+| Launch GUI | `./run_rl_app.sh` (auto-creates venv + installs requirements) |
+| Requirements | `requirements.txt` (stable-baselines3, gymnasium, torch, customtkinter, onnx; excludes PyCaret/MetaTrader5 by default) |
 | Working dir | All scripts assume CWD = project root (`WORK_DIR = Path(__file__).parent`) |
-| OS | Windows (paths, `.bat` launcher, MT5 integration) |
+| OS | macOS limited/training mode. MT5 collection/live/deploy execution remains a Windows workflow. |
 
 ---
 
@@ -41,21 +48,17 @@ that orchestrates the whole workflow through subprocess calls to CLI scripts.
 
 | Task | Command |
 |------|---------|
-| Launch GUI | `run_rl_app.bat` or `.venv/Scripts/python.exe rl_app.py` |
-| Train PPO | `python rl_train.py <csv> --steps N --window 10 --name <model> [--eval_csv <csv>]` |
-| Backtest (live logic) | `python backtest_live.py <model> <csv> --conf 0.85 --window 10 --mode pure_agent` |
-| Backtest chart | `python backtest_chart.py <model> <csv> --limit 5000` |
-| Walk-forward | `python rl_walkforward.py <csv> --windows 5 --steps 50000` |
-| Export to ONNX | `python export_to_onnx.py <model> [--name <deploy>]` |
-| Fine-tune | `python rl_finetune.py <base> --old_csv X --new_csv Y --steps 50000 --name <new>` |
-| Relabel targets | `python relabel.py <csv> --mode quantile` |
-| Feature engineering | `python feature_engineer.py <csv> [--target_tf D1]` |
-| Pull MT5 data | `python pull_mt5_data.py --start 2010-01-01 --end 2020-12-31 --name <out>` |
-| Quarterly cycle | `python quarterly_update.py [--auto-deploy] [--dry-run]` |
-| Live trading | `python live_trader.py [--demo|--live|--paper]` |
-| Regime detection (single method) | `python regime_compare.py <csv> --method {hmm,kmeans,pelt} [--n-states N] [--k K] [--penalty P]` |
-| Regime detection (compare 6 methods) | `python regime_compare.py <csv> --method all` |
-| Auto-label price shocks with Gemini | `python gemini_labeler.py <csv> --symbol GBPUSD --top-k 15 --api-key $env:GEMINI_API_KEY` |
+| Launch GUI | `./run_rl_app.sh` or `.venv/bin/python rl_app.py` |
+| Train PPO | `.venv/bin/python rl_train.py <csv> --steps N --window 10 --name <model> [--eval_csv <csv>]` |
+| Backtest (live logic) | `.venv/bin/python backtest_live.py <model> <csv> --conf 0.85 --window 10 --mode pure_agent` |
+| Backtest chart | `.venv/bin/python backtest_chart.py <model> <csv> --limit 5000` |
+| Walk-forward | `.venv/bin/python rl_walkforward.py <csv> --windows 5 --steps 50000` |
+| Export to ONNX package | `.venv/bin/python export_to_onnx.py <model> [--name <deploy>]` |
+| Fine-tune | `.venv/bin/python rl_finetune.py <base> --old_csv X --new_csv Y --steps 50000 --name <new>` |
+| Relabel targets (legacy/supervised) | `.venv/bin/python relabel.py <csv> --mode quantile` |
+| Regime detection (single method) | `.venv/bin/python regime_compare.py <csv> --method {hmm,kmeans,pelt} [--n-states N] [--k K] [--penalty P]` |
+| Regime detection (compare 6 methods) | `.venv/bin/python regime_compare.py <csv> --method all` |
+| Auto-label price shocks with Gemini | `.venv/bin/python gemini_labeler.py <csv> --symbol GBPUSD --top-k 15 --api-key $GEMINI_API_KEY` |
 
 ---
 
@@ -91,19 +94,19 @@ that orchestrates the whole workflow through subprocess calls to CLI scripts.
 ### Data layer
 | File | Role |
 |------|------|
-| `pull_mt5_data.py` | Pull bars from MT5 + compute features + label → CSV. |
-| `mt5_connector.py` | MT5 API wrapper (`MT5Connector`): connect, get_rates, send_buy/sell, close_all. Default symbol `XAUUSDm`. |
-| `features.py` | Python feature engine (`calc_features`), mirrors `DataCollector_v2.mq4`. Used by `live_trader.py`. |
-| `feature_engineer.py` | Phase A features: multi-TF, volatility regime, range/trend → `<input>_enriched.csv`. |
+| `tools/mt5/pull_mt5_data.py` | Windows/MT5 reference: pull bars from MT5 + compute features + label → CSV. Not part of default Mac flow. |
+| `tools/mt5/mt5_connector.py` | Windows/MT5 reference wrapper (`MT5Connector`). Requires MetaTrader5 Python API. |
+| `tools/mt5/features.py` | Python feature engine (`calc_features`), mirrors older collector logic. |
+| `tools/data/feature_engineer.py` | Phase A features: multi-TF, volatility regime, range/trend → `<input>_enriched.csv`. |
 | `relabel.py` | Re-label `future_return` → target (quantile / fixed / binary). |
-| `add_lag_features.py` | Add lag features (memory) for supervised models. |
-| `fix_csv_header.py` | Repair DataCollector CSV (header + BOM). |
+| `legacy/pycaret/add_lag_features.py` | Legacy supervised/PyCaret helper. |
+| `tools/data/fix_csv_header.py` | Repair DataCollector CSV (header + BOM). |
 
 ### Deployment & orchestration
 | File | Role |
 |------|------|
-| `live_trader.py` | Production Python live bot. MT5 API loop + SQLite (`live_trades.db`). Edit CONFIG block at top. |
-| `quarterly_update.py` | Full cycle orchestrator: pull → features → fine-tune → walk-forward → decision gate → (optional) deploy → notify. |
+| `tools/mt5/live_trader.py` | Windows-only live bot reference. Requires MetaTrader5 Python API. |
+| `tools/automation/quarterly_update.py` | Full cycle orchestrator reference. Windows/MT5 stages need adaptation on Mac. |
 
 ### MQL5 (mt5_files/MQL5/)
 | File | Role |
@@ -167,7 +170,7 @@ flat for 10–50k steps→stop, train PF≫test PF→overfit.
 
 - **UTF-8 stdout**: every CLI script starts with
   `sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")`.
-  Subprocesses are launched with `env["PYTHONIOENCODING"]="utf-8"`. Keep this — Windows cp1252 breaks Thai/emoji.
+  Subprocesses are launched with `env["PYTHONIOENCODING"]="utf-8"`. Keep this for Thai/emoji logs across platforms.
 - **Exit codes matter**: the GUI Pipeline checks `returncode`. On error, use `sys.exit(1)`
   (not bare `return`). On "no trades", still write an empty trades CSV so the chart stage succeeds.
 - **argparse help**: escape literal `%` as `%%` or `--help` crashes.
@@ -251,21 +254,18 @@ the post-Brexit subset removes the distribution shift.
 
 ## 10. Reference Documents
 
-- `README.md` — project overview + architecture diagram.
-- `PRODUCTION_README.md` — full 5-step production deployment guide (pull → train → WF → gate → deploy).
+- `README.md` — Mac install + project overview.
+- `docs/metafxclub studio guide/` — dashboard flow guides and future deep-dive plan.
+- `docs/explainers/` — archived/background explainers separated from the flow guide.
+- `docs/explainers/04_data_tools_modules_explained.html` — Data Tools page module guide.
+- `docs/explainers/05_data_collector_v4_explained.html` — collector internals.
+- `docs/explainers/06_parity_config_explained.html` — why `.params.json` sidecars exist and how `RL_ApplyDataCollectorConfig` works.
+- `docs/explainers/07_rl_reward_explained.html` — current RL reward explanation.
+- `docs/explainers/11_production_readme.md` — archived production deployment guide (Windows/MT5 oriented).
+- `docs/explainers/13_class_imbalance_explained.html` — UP/DOWN/FLAT class-balance handling in `relabel.py`.
 - `mt5_files/README_ONNX_Setup.md` — MT5 ONNX setup.
 - `mt5_files/MQL5/Experts/README_DataCollector_v4.md` — data collector usage.
 - `mt5_files/MQL5/Indicators/README_CandlePatterns.md` — candle pattern reference.
-- `graphify-out/GRAPH_REPORT.md` — knowledge graph (god nodes, communities, gaps). Regenerate with `/graphify` or `/graphify . --update`.
-- `graphify-out/graph.html` — interactive Pyvis visualization. Open in any browser, no server needed.
-
-### Project HTML explainers (open in browser)
-- `gbpusd_regimes.html` — chart of the 3 GBP/USD regimes (pre-Crisis, Crisis/QE, Brexit Era) with regime-mean overlays.
-- `regime_compare.html` — side-by-side comparison of all six regime-detection methods on the same series.
-- `regime_single.html` — single-method result (regenerated on each Regime Check run).
-- `ParityConfig_explained.html` — why `.params.json` sidecars exist and how `RL_ApplyDataCollectorConfig` works.
-- `DataCollector_v4_explained.html` — collector internals.
-- `ClassImbalance_explained.html` — UP/DOWN/FLAT class-balance handling in `relabel.py`.
 
 ### Knowledge Base (quant theory)
 - `reference/MIT-Quant-Bible.md` — MIT Sloan Quant Bible (converted from PDF, 51 pages).

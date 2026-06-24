@@ -9,7 +9,7 @@ GUI app ที่รวมทุกอย่าง: Train, Backtest, Walk-Forwar
 รัน:
     python rl_app.py
 """
-import os, sys, io, subprocess, threading, queue, time, json, glob, re
+import os, sys, io, subprocess, threading, queue, time, json, glob, re, platform, webbrowser
 from pathlib import Path
 from datetime import datetime
 
@@ -44,6 +44,25 @@ COLOR_SELECTED = "#1f3a5f"
 COLOR_TEXT = "#f0f6fc"
 
 WORK_DIR = Path(__file__).parent.resolve()
+
+IS_MAC = platform.system() == "Darwin"
+
+def open_in_system(target):
+    """Open a local file/folder or URL on Windows/macOS/Linux."""
+    target = str(target)
+    try:
+        if target.startswith(("http://", "https://")):
+            webbrowser.open(target)
+            return True
+        if os.name == "nt":
+            os.startfile(target)
+        elif IS_MAC:
+            subprocess.run(["open", target], check=False)
+        else:
+            subprocess.run(["xdg-open", target], check=False)
+        return True
+    except Exception:
+        return False
 
 # ============================================================
 # 🎨 BRANDING — แก้ได้ตามต้องการ
@@ -2591,10 +2610,8 @@ class RLTradingStudio(ctk.CTk):
         if not path:
             messagebox.showinfo("No equity image", f"No equity image found for {row['model']}.")
             return
-        try:
-            os.startfile(str(path))
-        except Exception as e:
-            messagebox.showerror("Open failed", str(e))
+        if not open_in_system(path):
+            messagebox.showerror("Open failed", str(path))
 
     def _open_selected_chart(self):
         row = self._selected_pipeline_row()
@@ -2605,10 +2622,8 @@ class RLTradingStudio(ctk.CTk):
         if not path:
             messagebox.showinfo("No HTML chart", f"No HTML chart found for {row['model']}.")
             return
-        try:
-            os.startfile(str(path))
-        except Exception as e:
-            messagebox.showerror("Open failed", str(e))
+        if not open_in_system(path):
+            messagebox.showerror("Open failed", str(path))
 
     def _export_pipeline_pdf(self):
         rows = self._collect_model_rows()
@@ -2667,10 +2682,7 @@ class RLTradingStudio(ctk.CTk):
                     plt.close(fig)
 
             messagebox.showinfo("PDF exported", f"Saved report:\n{out}")
-            try:
-                os.startfile(str(out))
-            except Exception:
-                pass
+            open_in_system(out)
         except Exception as e:
             messagebox.showerror("Export failed", str(e))
 
@@ -2697,13 +2709,15 @@ class RLTradingStudio(ctk.CTk):
         c1.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(c1,
-            text="คัดลอก CSV + params.json จาก MT5 Common\\Files → project folder. "
-                 "params.json รับประกัน parity ระหว่าง training และ live EA.",
+            text=("คัดลอก CSV + params.json จาก MT5 Common Files หรือ local "
+                  "mt5_common_files/ → project folder. params.json รับประกัน "
+                  "parity ระหว่าง training และ live EA."),
             text_color=COLOR_DIM, font=ctk.CTkFont(size=12),
             wraplength=900, justify="left"
             ).grid(row=1, column=0, sticky="w", padx=18, pady=(2, 12))
 
-        ctk.CTkLabel(c1, text="Source CSV (Common\\Files)", text_color=COLOR_DIM,
+        ctk.CTkLabel(c1, text="Source CSV (Common Files / mt5_common_files)",
+                      text_color=COLOR_DIM,
                       font=ctk.CTkFont(size=12)
                       ).grid(row=2, column=0, sticky="w", padx=18, pady=(0, 4))
 
@@ -2973,7 +2987,12 @@ class RLTradingStudio(ctk.CTk):
     # Tools functions
     # --------------------------------------------------------
     def _common_files_dir(self):
-        """MT5 Common\\Files folder (where DataCollector_RL writes)."""
+        """MT5 Common Files folder, with a macOS-friendly local fallback."""
+        env_path = os.environ.get("MT5_COMMON_FILES")
+        if env_path:
+            return Path(env_path).expanduser()
+        if IS_MAC:
+            return WORK_DIR / "mt5_common_files"
         return Path.home() / "AppData" / "Roaming" / "MetaQuotes" / "Terminal" \
                / "Common" / "Files"
 
@@ -3068,7 +3087,7 @@ class RLTradingStudio(ctk.CTk):
         path = filedialog.askopenfilename(
             title="Select MT5 CSV (UTF-16)",
             filetypes=[("CSV files", "*.csv"), ("All files", "*.*")],
-            initialdir=str(Path.home() / "AppData" / "Roaming" / "MetaQuotes"))
+            initialdir=str(self._common_files_dir()))
         if path:
             self.tool_mt5_path.delete(0, "end")
             self.tool_mt5_path.insert(0, path)
@@ -3076,9 +3095,11 @@ class RLTradingStudio(ctk.CTk):
     def _autodetect_mt5_csv(self):
         """Search MT5 Tester folders for recent CSVs"""
         self._log(self.tools_log, "Searching MT5 Tester folders...", "info")
-        mt5_root = Path.home() / "AppData" / "Roaming" / "MetaQuotes"
+        mt5_root = (Path.home() / "AppData" / "Roaming" / "MetaQuotes"
+                    if not IS_MAC else self._common_files_dir())
         if not mt5_root.exists():
-            self._log(self.tools_log, "MT5 root not found", "error")
+            self._log(self.tools_log,
+                      f"MT5/Common Files folder not found: {mt5_root}", "error")
             return
 
         # Search recent CSVs
@@ -3793,8 +3814,8 @@ class RLTradingStudio(ctk.CTk):
 
             # Auto-open
             try:
-                import os
-                os.startfile(str(png_path))
+                if not open_in_system(png_path):
+                    raise RuntimeError("system opener unavailable")
                 self._log(self.tools_log, "Opened in default image viewer", "info")
             except Exception:
                 self._log(self.tools_log,
@@ -5648,10 +5669,8 @@ class RLTradingStudio(ctk.CTk):
             messagebox.showinfo("No chart yet",
                 "Run a detection first — the chart is generated after analysis.")
             return
-        try:
-            os.startfile(str(chart))
-        except Exception as e:
-            messagebox.showerror("Open failed", str(e))
+        if not open_in_system(chart):
+            messagebox.showerror("Open failed", str(chart))
 
     def _regime_event_status_text(self) -> str:
         """Show last_updated + n_events from known_events.json (if any)."""
@@ -6285,8 +6304,7 @@ class RLTradingStudio(ctk.CTk):
                                      sticky="w", pady=(4, 0))
 
         ctk.CTkButton(c_api, text="🔗 Get free Gemini key",
-            command=lambda: os.startfile("https://aistudio.google.com/app/apikey")
-                if os.name == "nt" else None,
+            command=lambda: open_in_system("https://aistudio.google.com/app/apikey"),
             fg_color="#30363d", hover_color="#3d4450",
             border_width=1, border_color="#484f58",
             height=30, width=180
@@ -6425,11 +6443,8 @@ Built with: CustomTkinter + stable-baselines3
             messagebox.showinfo("No file",
                 "ยังไม่มีไฟล์ config — กด 'Save & Restart' ก่อน เพื่อสร้างไฟล์")
             return
-        try:
-            import os
-            os.startfile(str(BRANDING_CONFIG_FILE))
-        except Exception as e:
-            messagebox.showerror("Error", str(e))
+        if not open_in_system(BRANDING_CONFIG_FILE):
+            messagebox.showerror("Error", str(BRANDING_CONFIG_FILE))
 
     # --------------------------------------------------------
     # Helpers
